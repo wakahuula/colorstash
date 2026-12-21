@@ -1,8 +1,9 @@
 {
   "name": "colorstash",
   "private": true,
-  "description": "Static color tool. No build step, no runtime dependencies. This file only exists so `npm test` can run the color maths tests.",
+  "type": "module",
+  "description": "Static color tool. No build step, no dependencies. This file only exists so `npm test` can run.",
   "scripts": {
-    "test": "node --test tests/color.test.js"
+    "test": "node --test \"tests/*.test.js\""
   }
 }

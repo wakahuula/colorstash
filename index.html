@@ -4,7 +4,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <meta name="theme-color" content="#0c0c0d" />
+  <meta name="theme-color" content="#111113" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="description"
     content="A private hex color tool. Preview colors, check WCAG contrast, build shades and harmonies, extract palettes from images, and keep a stash in your browser." />
@@ -16,45 +16,42 @@
   <meta property="og:image" content="https://colorstash.kosta.lol/src/assets/og-image.png" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
-  <meta property="og:image:alt" content="Color Stash, a tiny, private color tool" />
+  <meta property="og:image:alt" content="Color Stash, a private hex color tool" />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="Color Stash" />
   <meta name="twitter:description"
     content="Preview hex colors, check WCAG contrast, extract palettes from images, and keep a stash in your browser." />
   <meta name="twitter:image" content="https://colorstash.kosta.lol/src/assets/og-image.png" />
-  <link rel="stylesheet" href="./src/css/styles.css" />
+  <link rel="stylesheet" href="./src/app/app.css" />
   <link rel="canonical" href="https://colorstash.kosta.lol/" />
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon"
-    href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230c0c0d'/%3E%3Ccircle cx='16' cy='16' r='8' fill='%23446ccf'/%3E%3C/svg%3E" />
+    href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23111113'/%3E%3Ccircle cx='16' cy='16' r='8' fill='%23446ccf'/%3E%3C/svg%3E" />
   <link rel="apple-touch-icon" href="./src/assets/icons/apple-touch-icon.png" />
-  <!-- color.js is the pure maths layer with no DOM access: no touch, no storage, no
-       state. It has to load before main.js and is what tests/color.test.js requires.
-       main.js then publishes the cross-file contract as window.ColorStash; feature
-       files read it as ColorStash at the call site instead of reaching for bare globals. -->
-  <script src="./src/js/color.js" defer></script>
-  <script src="./src/js/main.js" defer></script>
-  <script src="./src/js/export-pack.js" defer></script>
-  <script src="./src/js/image-palette.js" defer></script>
-  <script src="./src/js/hexle.js" defer></script>
+  <script>
+    // Before first paint, so a saved theme never flashes. main.js takes over from here.
+    (function () {
+      var get = function (key) { try { return localStorage.getItem(key); } catch (e) { return null; } };
+      var root = document.documentElement;
+      var theme = get("colorStashTheme");
+      if (theme !== "dark" && theme !== "light") {
+        theme = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+      }
+      root.dataset.theme = theme;
+      root.dataset.tint = get("colorStashLiveTheme") === "true" ? "on" : "off";
+    })();
+  </script>
+  <script type="module" src="./src/app/main.js"></script>
   <title>Color Stash</title>
 </head>
 
 <body>
   <noscript>
-    <div class="noscript-note">
-      <strong>Color Stash needs JavaScript.</strong>
-      <span>Everything happens on your device: parsing hex values, the live preview,
-        the stash and the exports are all computed in the browser, so there is nothing
-        to fall back to without it.</span>
-    </div>
+    <p class="noscript-note"><strong>Color Stash needs JavaScript.</strong>
+      Every value is computed in your browser, so nothing works without it.</p>
   </noscript>
 
-  <svg xmlns="http://www.w3.org/2000/svg" class="icon-sprite" aria-hidden="true" style="display: none">
-    <symbol id="i-contrast" viewBox="0 0 24 24">
-      <circle cx="12" cy="12" r="10" />
-      <path d="M12 18a6 6 0 0 0 0-12v12z" />
-    </symbol>
+  <svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" style="display: none">
     <symbol id="i-moon" viewBox="0 0 24 24">
       <path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401" />
     </symbol>
@@ -91,10 +88,6 @@
       <circle cx="13.5" cy="6.5" r=".5" fill="currentColor" /><circle cx="17.5" cy="10.5" r=".5" fill="currentColor" />
       <circle cx="6.5" cy="12.5" r=".5" fill="currentColor" /><circle cx="8.5" cy="7.5" r=".5" fill="currentColor" />
     </symbol>
-    <symbol id="i-braces" viewBox="0 0 24 24">
-      <path d="M8 3H7a2 2 0 0 0-2 2v5a2 2 0 0 1-2 2 2 2 0 0 1 2 2v5c0 1.1.9 2 2 2h1" />
-      <path d="M16 21h1a2 2 0 0 0 2-2v-5c0-1.1.9-2 2-2a2 2 0 0 1-2-2V5a2 2 0 0 0-2-2h-1" />
-    </symbol>
     <symbol id="i-download" viewBox="0 0 24 24">
       <path d="M12 15V3" /><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><path d="m7 10 5 5 5-5" />
     </symbol>
@@ -117,257 +110,207 @@
     <symbol id="i-x" viewBox="0 0 24 24">
       <path d="M18 6 6 18" /><path d="m6 6 12 12" />
     </symbol>
+    <symbol id="i-monitor" viewBox="0 0 24 24">
+      <rect width="20" height="14" x="2" y="3" rx="2" /><path d="M8 21h8" /><path d="M12 17v4" />
+    </symbol>
+    <symbol id="i-chevron" viewBox="0 0 24 24">
+      <path d="m6 9 6 6 6-6" />
+    </symbol>
+    <symbol id="i-more" viewBox="0 0 24 24">
+      <circle cx="12" cy="12" r="1" /><circle cx="19" cy="12" r="1" /><circle cx="5" cy="12" r="1" />
+    </symbol>
+    <symbol id="i-grip" viewBox="0 0 24 24">
+      <circle cx="9" cy="5" r="1" /><circle cx="9" cy="12" r="1" /><circle cx="9" cy="19" r="1" />
+      <circle cx="15" cy="5" r="1" /><circle cx="15" cy="12" r="1" /><circle cx="15" cy="19" r="1" />
+    </symbol>
   </svg>
 
-  <main class="app-shell">
-    <div class="sidebar">
-      <section class="intro-panel">
-        <div class="panel-header">
-          <div class="panel-header-top">
-            <div class="panel-header-actions">
-              <button id="liveThemeButton" class="live-theme-toggle" type="button" aria-pressed="false"
-                title="Tint the interface with the current color">
-                <svg class="icon" aria-hidden="true"><use href="#i-palette"></use></svg>
-                <span>Live</span>
-              </button>
-              <button id="themeToggleButton" class="theme-toggle" type="button" title="Theme toggle">
-                <svg id="themeToggleIcon" class="icon" aria-hidden="true"><use href="#i-contrast"></use></svg>
-              </button>
-            </div>
+  <header class="app-header">
+    <h1 class="wordmark"><span class="wordmark-chip" aria-hidden="true"></span>Color Stash</h1>
+    <div class="header-actions">
+      <button id="hexleButton" class="button" type="button" aria-haspopup="dialog">
+        <svg class="icon" aria-hidden="true"><use href="#i-target"></use></svg><span>Hexle</span>
+        <span id="hexleStreakBadge" class="badge" hidden></span>
+      </button>
+      <button id="tintButton" class="button" type="button" aria-pressed="false" title="Tint">
+        <svg class="icon" aria-hidden="true"><use href="#i-palette"></use></svg><span>Tint</span>
+      </button>
+      <button id="themeButton" class="button icon-only" type="button" aria-label="Theme"></button>
+    </div>
+  </header>
+
+  <main class="app-main">
+    <div class="workbench">
+      <section id="stage" class="stage" aria-label="Current color">
+        <div class="stage-top">
+          <div id="recent" class="recent" hidden>
+            <div id="recentStrip" class="recent-strip" role="group" aria-label="Recent colors"></div>
           </div>
-          <h1>Color<br>Stash</h1>
-          <p class="shortcut-hint">
-            <kbd>S</kbd> save · <kbd>C</kbd> copy · <kbd>R</kbd> random
-          </p>
-          <button id="hexleButton" class="hexle-launch" type="button">
-            <svg class="icon" aria-hidden="true"><use href="#i-target"></use></svg>
-            <span class="hexle-launch-text">
-              <span class="hexle-launch-title">Play today's Hexle</span>
+          <div class="stage-pickers">
+            <button id="eyeDropperButton" class="stage-button" type="button" hidden>
+              <svg class="icon" aria-hidden="true"><use href="#i-pipette"></use></svg><span>From screen</span>
+            </button>
+            <span class="stage-button picker">
+              <svg class="icon" aria-hidden="true"><use href="#i-palette"></use></svg><span aria-hidden="true">Picker</span>
+              <input id="colorPickerInput" type="color" value="#446ccf" aria-label="Color picker" />
             </span>
-            <span id="hexleStreakBadge" class="hexle-streak-badge" hidden></span>
-          </button>
-        </div>
-      </section>
-
-      <section class="stash-panel">
-        <div class="stash-toolbar">
-          <div>
-            <p id="stashCount" class="toolbar-value" aria-live="polite" aria-atomic="true">0 colors</p>
-          </div>
-          <div class="toolbar-actions">
-            <button id="shareColorsButton" class="ghost-button icon-button" type="button"
-              aria-label="Copy a shareable link to your palette" title="Share palette">
-              <svg class="icon" aria-hidden="true"><use href="#i-share"></use></svg>
-            </button>
-            <button id="exportColorsButton" class="ghost-button icon-button" type="button"
-              aria-label="Export palette as a JSON file" title="Export JSON">
-              <svg class="icon" aria-hidden="true"><use href="#i-download"></use></svg>
-            </button>
-            <div class="menu-anchor">
-              <button id="exportCssButton" class="ghost-button icon-button" type="button"
-                aria-haspopup="true" aria-expanded="false" aria-controls="exportMenu"
-                aria-label="Export palette as developer tokens" title="Export as code">
-                <svg class="icon" aria-hidden="true"><use href="#i-braces"></use></svg>
-              </button>
-              <div id="exportMenu" class="export-menu" role="menu" aria-label="Export format" hidden>
-                <button class="export-menu-item" type="button" role="menuitem" data-format="css">
-                  <span>CSS variables</span><span class="hint">:root</span>
-                </button>
-                <button class="export-menu-item" type="button" role="menuitem" data-format="oklch">
-                  <span>CSS · OKLCH</span><span class="hint">oklch()</span>
-                </button>
-                <button class="export-menu-item" type="button" role="menuitem" data-format="scss">
-                  <span>SCSS variables</span><span class="hint">$var</span>
-                </button>
-                <button class="export-menu-item" type="button" role="menuitem" data-format="tailwind">
-                  <span>Tailwind config</span><span class="hint">colors</span>
-                </button>
-                <button class="export-menu-item" type="button" role="menuitem" data-format="tokens">
-                  <span>Design tokens</span><span class="hint">JSON</span>
-                </button>
-              </div>
-            </div>
-            <button id="importColorsButton" class="ghost-button icon-button" type="button"
-              aria-label="Import a palette from a JSON file" title="Import JSON">
-              <svg class="icon" aria-hidden="true"><use href="#i-upload"></use></svg>
-            </button>
-            <input id="importFileInput" class="visually-hidden" type="file" accept="application/json,.json"
-              aria-hidden="true" tabindex="-1" />
-            <button id="clearColorsButton" class="ghost-button icon-button" type="button" aria-label="Clear all colors"
-              title="Clear all">
-              <svg class="icon" aria-hidden="true"><use href="#i-trash"></use></svg>
-            </button>
           </div>
         </div>
 
-        <!-- No aria-live here on purpose: this container is replaced wholesale on
-             every save/delete/reorder, and a live region would re-announce the
-             entire stash each time. #stashCount is the announcer. -->
-        <div id="savedColors" class="saved-colors"></div>
+        <div class="hex-field">
+          <span aria-hidden="true">#</span>
+          <input id="colorInput" type="text" value="446CCF" autocomplete="off" autocapitalize="characters"
+            spellcheck="false" aria-label="Hex color" />
+        </div>
+
+        <div class="stage-bottom">
+          <div class="values" role="group" aria-label="Copy as">
+            <button id="rgbValue" class="value" type="button" title="Copy RGB"></button>
+            <button id="hslValue" class="value" type="button" title="Copy HSL"></button>
+            <button id="oklchValue" class="value" type="button" title="Copy OKLCH"></button>
+          </div>
+          <div class="stage-actions">
+            <button id="randomButton" class="stage-button" type="button" aria-keyshortcuts="R">
+              <svg class="icon" aria-hidden="true"><use href="#i-shuffle"></use></svg><span>Random</span><kbd aria-hidden="true">R</kbd>
+            </button>
+            <button id="copyButton" class="stage-button" type="button" aria-keyshortcuts="C">
+              <svg class="icon" aria-hidden="true"><use href="#i-copy"></use></svg><span>Copy</span><kbd aria-hidden="true">C</kbd>
+            </button>
+            <button id="saveButton" class="stage-button is-primary" type="button" aria-keyshortcuts="S">
+              <svg class="icon" aria-hidden="true"><use href="#i-bookmark"></use></svg><span id="saveLabel">Save</span><kbd aria-hidden="true">S</kbd>
+            </button>
+          </div>
+        </div>
       </section>
 
-      <template id="colorCardTemplate">
-        <article class="saved-color-card" draggable="true">
-          <button class="saved-color-swatch" type="button"></button>
-          <div class="saved-color-meta">
-            <input class="saved-color-name" type="text" autocomplete="off" spellcheck="false"
-              maxlength="40" placeholder="Name this color" />
-            <p class="saved-color-hex copyable" role="button" tabindex="0" title="Click to copy hex"></p>
-            <p class="saved-color-rgb copyable" role="button" tabindex="0" title="Click to copy RGB"></p>
-            <p class="saved-color-hsl copyable" role="button" tabindex="0" title="Click to copy HSL"></p>
+      <section class="panel panel-wide" aria-labelledby="scaleTitle">
+        <div class="panel-header">
+          <h2 id="scaleTitle">Tints and shades</h2>
+          <button id="saveScaleButton" class="button is-quiet" type="button"><svg class="icon" aria-hidden="true"><use href="#i-bookmark"></use></svg><span>Save all</span></button>
+        </div>
+        <div id="scaleStrip" class="strip strip-tall"></div>
+      </section>
+
+      <section class="panel" aria-labelledby="harmonyTitle">
+        <div class="panel-header"><h2 id="harmonyTitle">Harmonies</h2></div>
+        <ul id="harmonyList" class="harmony-list"></ul>
+        <p id="harmonyNote" class="panel-note" hidden>None for grays</p>
+        <template id="harmonyTemplate">
+          <li class="harmony">
+            <span class="harmony-name"></span>
+            <div class="strip"></div>
+            <button class="button is-quiet icon-only save-set" type="button"><svg class="icon" aria-hidden="true"><use href="#i-bookmark"></use></svg></button>
+          </li>
+        </template>
+      </section>
+
+      <section class="panel" aria-labelledby="contrastTitle">
+        <div class="panel-header">
+          <h2 id="contrastTitle">Contrast</h2>
+        </div>
+        <ul id="contrastList" class="contrast-list"></ul>
+      </section>
+
+      <section class="panel panel-wide" aria-labelledby="imageTitle">
+        <div class="image-row">
+          <h2 id="imageTitle">Image palette</h2>
+          <button id="imagePickButton" class="button" type="button"><svg class="icon" aria-hidden="true"><use href="#i-image"></use></svg><span>Choose image</span></button>
+          <input id="imageFileInput" type="file" accept="image/*" hidden />
+        </div>
+        <div id="imageResult" class="image-result" hidden>
+          <img id="imageThumbnail" alt="Your image" />
+          <div id="imageStrip" class="strip strip-tall"></div>
+          <div class="image-actions">
+            <button id="imageSaveButton" class="button" type="button"><svg class="icon" aria-hidden="true"><use href="#i-bookmark"></use></svg><span>Save all</span></button>
+            <button id="imageClearButton" class="button is-quiet icon-only" type="button" aria-label="Remove image"
+              title="Remove image"><svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg></button>
           </div>
-          <div class="saved-color-actions">
-            <button class="card-button copy-button icon-button" type="button" aria-label="Copy color" title="Copy">
-              <svg class="icon" aria-hidden="true"><use href="#i-copy"></use></svg>
-            </button>
-            <button class="card-button delete-button icon-button" type="button" aria-label="Delete color"
-              title="Delete">
-              <svg class="icon" aria-hidden="true"><use href="#i-trash"></use></svg>
-            </button>
-          </div>
-        </article>
-      </template>
+        </div>
+      </section>
     </div>
 
-    <section id="preview" class="preview-panel">
-      <div class="preview-overlay"></div>
-
-      <div class="preview-content">
-        <div class="preview-stage">
-          <div id="previewSwatch" class="preview-swatch">
-            <div class="preview-swatch-meta">
-              <div class="preview-topline">
-                <p id="activeRgbLabel" class="preview-rgb copyable" role="button" tabindex="0"
-                  title="Click to copy RGB">rgb(68, 108, 207)</p>
-              </div>
-
-              <div class="preview-heading">
-                <h2 id="activeHexLabel">#446CCF</h2>
-                <p id="activeHslLabel" class="preview-hsl copyable" role="button" tabindex="0"
-                  title="Click to copy HSL">hsl(223, 59%, 54%)</p>
-              </div>
-
-              <div id="contrastRow" class="contrast-row" aria-label="WCAG contrast ratings">
-                <!-- Plain chips, no glyph: the ratio next to them already carries
-                     the number, and rendering the color as text on its own test
-                     background is what failed contrast in the first place. -->
-                <div class="contrast-badge">
-                  <span class="contrast-sample contrast-sample--white" aria-hidden="true"></span>
-                  <span class="contrast-info">
-                    <span class="contrast-ratio">…</span>
-                    <span class="contrast-grade">…</span>
-                  </span>
-                </div>
-                <div class="contrast-badge">
-                  <span class="contrast-sample contrast-sample--black" aria-hidden="true"></span>
-                  <span class="contrast-info">
-                    <span class="contrast-ratio">…</span>
-                    <span class="contrast-grade">…</span>
-                  </span>
-                </div>
-              </div>
-
-              <div class="shades-group">
-                <span class="input-label">Shades &amp; tints</span>
-                <div id="shadesRow" class="shades-row"></div>
-              </div>
-
-              <div class="harmony-group">
-                <span class="input-label">Harmonies</span>
-                <div id="harmonyRow" class="harmony-row"></div>
-              </div>
-
-              <div class="image-group">
-                <div class="image-group-header">
-                  <button id="imageExtractButton" class="ghost-button image-extract-button" type="button"
-                    title="Extract a palette from an image">
-                    <svg class="icon button-icon" aria-hidden="true"><use href="#i-image"></use></svg>
-                    <span>Pick image</span>
-                  </button>
-                  <input id="imageFileInput" class="visually-hidden" type="file" accept="image/*"
-                    aria-hidden="true" tabindex="-1" />
-                </div>
-                <div id="imageRow" class="image-row" aria-live="polite"></div>
-              </div>
-
-              <div class="input-group">
-                <label class="input-label" for="colorInput">Hex color</label>
-                <div class="input-row">
-                  <span class="input-prefix">#</span>
-                  <input id="colorInput" type="text" inputmode="text" autocomplete="off" spellcheck="false"
-                    placeholder="446CCF" maxlength="7" aria-describedby="statusMessage" />
-                  <button id="eyeDropperButton" class="eyedropper-button" type="button" hidden
-                    aria-label="Pick a color from your screen" title="Pick from screen">
-                    <svg class="icon" aria-hidden="true"><use href="#i-pipette"></use></svg>
-                  </button>
-                  <label class="color-picker-shell" for="colorPickerInput" title="Pick a color">
-                    <input id="colorPickerInput" class="color-picker-input" type="color" value="#446ccf"
-                      aria-label="Choose a color" />
-                  </label>
-                </div>
-              </div>
-
-              <!-- Clipped rather than font-size:0. A zero-size live region is unreliable across
-               screen reader / browser combinations. This is the single announcer. -->
-          <p id="statusMessage" class="status-message visually-hidden" aria-live="polite"></p>
-
-              <div class="action-row">
-                <button id="saveColorButton" class="primary-button" type="button">
-                  <svg class="icon button-icon" aria-hidden="true"><use href="#i-bookmark"></use></svg>
-                  <span>Save</span>
-                </button>
-                <button id="copyColorButton" class="secondary-button" type="button">
-                  <svg class="icon button-icon" aria-hidden="true"><use href="#i-copy"></use></svg>
-                  <span>Copy hex</span>
-                </button>
-                <button id="randomColorButton" class="ghost-button" type="button">
-                  <svg class="icon button-icon" aria-hidden="true"><use href="#i-shuffle"></use></svg>
-                  <span>Random</span>
-                </button>
-              </div>
+    <aside class="stash" aria-labelledby="stashTitle">
+      <div class="stash-header">
+        <h2 id="stashTitle">Stash <span id="stashCount" class="badge">0</span></h2>
+        <div class="stash-actions">
+          <button id="shareButton" class="button" type="button">
+            <svg class="icon" aria-hidden="true"><use href="#i-share"></use></svg><span>Share</span>
+          </button>
+          <div class="menu-anchor">
+            <button id="exportButton" class="button" type="button" aria-haspopup="menu" aria-expanded="false"
+              aria-controls="exportMenu"><span>Export</span><svg class="icon" aria-hidden="true"><use href="#i-chevron"></use></svg></button>
+            <div id="exportMenu" class="menu" role="menu" aria-labelledby="exportButton" hidden>
+              <button class="menu-item" type="button" role="menuitem" tabindex="-1" data-value="css">CSS</button>
+              <button class="menu-item" type="button" role="menuitem" tabindex="-1" data-value="oklch">CSS OKLCH</button>
+              <button class="menu-item" type="button" role="menuitem" tabindex="-1" data-value="scss">SCSS</button>
+              <button class="menu-item" type="button" role="menuitem" tabindex="-1" data-value="tailwind4">Tailwind v4</button>
+              <button class="menu-item" type="button" role="menuitem" tabindex="-1" data-value="tailwind3">Tailwind v3</button>
+              <button class="menu-item" type="button" role="menuitem" tabindex="-1" data-value="tokens">Design tokens</button>
+              <div class="menu-separator" role="separator"></div>
+              <button class="menu-item" type="button" role="menuitem" tabindex="-1" data-value="file">Download JSON</button>
             </div>
           </div>
+          <div class="menu-anchor">
+            <button id="moreButton" class="button icon-only" type="button" aria-haspopup="menu" aria-expanded="false"
+              aria-controls="moreMenu" aria-label="More stash actions" title="More"><svg class="icon" aria-hidden="true"><use href="#i-more"></use></svg></button>
+            <div id="moreMenu" class="menu" role="menu" aria-labelledby="moreButton" hidden>
+              <button class="menu-item" type="button" role="menuitem" tabindex="-1" data-value="import">Import JSON</button>
+              <button class="menu-item" type="button" role="menuitem" tabindex="-1" data-value="clear" id="clearItem">Delete all</button>
+            </div>
+          </div>
+          <input id="importFileInput" type="file" accept="application/json,.json" hidden />
         </div>
       </div>
-    </section>
+
+      <div id="stashEmpty" class="stash-empty">
+        <p>No colors yet</p>
+        <button id="emptyImportButton" class="button" type="button"><svg class="icon" aria-hidden="true"><use href="#i-upload"></use></svg><span>Import</span></button>
+      </div>
+      <ul id="savedColors" class="stash-list" hidden></ul>
+
+      <template id="stashRowTemplate">
+        <li class="stash-row is-new">
+          <button class="drag-handle" type="button" title="Reorder"><svg class="icon" aria-hidden="true"><use href="#i-grip"></use></svg></button>
+          <button class="stash-swatch" type="button"></button>
+          <div class="stash-text">
+            <input class="stash-name" type="text" autocomplete="off" spellcheck="false" maxlength="40"
+              placeholder="Name" />
+            <span class="stash-hex"></span>
+          </div>
+          <button class="button is-quiet icon-only copy-button" type="button" title="Copy hex"><svg class="icon" aria-hidden="true"><use href="#i-copy"></use></svg></button>
+          <button class="button is-quiet icon-only delete-button" type="button" title="Delete"><svg class="icon" aria-hidden="true"><use href="#i-trash"></use></svg></button>
+        </li>
+      </template>
+    </aside>
   </main>
 
-  <!-- Native <dialog> so focus trapping, Escape, backdrop dismissal and focus
-       restoration come from the browser instead of hand-rolled logic. -->
-  <dialog id="hexleModal" class="hexle-modal" aria-labelledby="hexleTitle">
-    <div class="hexle-dialog" role="document">
+  <dialog id="hexleModal" class="hexle" aria-labelledby="hexleTitle">
+    <div class="hexle-body">
       <div class="hexle-header">
-        <div class="hexle-header-text">
-          <h2 id="hexleTitle">Hexle <span id="hexleNumber"></span></h2>
-        </div>
-        <button class="hexle-close icon-button" type="button" data-hexle-close aria-label="Close Hexle">
-          <svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg>
-        </button>
+        <h2 id="hexleTitle">Hexle <span id="hexleNumber"></span></h2>
+        <button id="hexleCloseButton" class="button is-quiet icon-only" type="button" aria-label="Close" title="Close">
+          <svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg></button>
       </div>
-
-      <p id="hexleInstructions" class="hexle-instructions">Which hex code is this color? Three wrong guesses and the day is lost.</p>
-
-      <div id="hexleSwatch" class="hexle-swatch" role="img" aria-label="Today's mystery color"></div>
-
-      <div id="hexleTries" class="hexle-tries" role="img" aria-label="Guesses remaining"></div>
-
-      <div id="hexleOptions" class="hexle-options" role="group" aria-label="Hex code options" aria-live="polite"></div>
-
-      <div id="hexleResult" class="hexle-result" hidden></div>
-
-      <p id="hexleStreak" class="hexle-streak"></p>
-
-      <label class="hexle-autoopen">
-        <input type="checkbox" id="hexleAutoOpen" />
-        <span>Open automatically on each visit</span>
-      </label>
+      <div id="hexleSwatch" class="hexle-swatch" role="img" aria-label="Today's color"></div>
+      <div class="hexle-status">
+        <p id="hexleMessage" aria-live="polite"></p>
+        <div id="hexleTries" class="hexle-tries" aria-hidden="true"></div>
+      </div>
+      <div id="hexleOptions" class="hexle-options" role="group" aria-label="Hex codes"></div>
+      <div id="hexleActions" class="hexle-actions" hidden>
+        <button id="hexleShareButton" class="button" type="button"><svg class="icon" aria-hidden="true"><use href="#i-share"></use></svg><span>Share result</span></button>
+        <button id="hexleSaveButton" class="button" type="button"><svg class="icon" aria-hidden="true"><use href="#i-bookmark"></use></svg><span>Save color</span></button>
+      </div>
+      <div class="hexle-footer">
+        <label><input id="hexleAutoOpen" type="checkbox" /> Open daily</label>
+        <span id="hexleStreak"></span>
+      </div>
     </div>
   </dialog>
 
-  <!-- Toasts without an action are visual-only and get aria-hidden per instance;
-       #statusMessage (aria-live) is the single screen-reader announcer. Toasts with an
-       action must stay in the tree so the button is reachable. -->
-  <div id="toastContainer" class="toast-container" tabindex="-1"></div>
+  <!-- The only live region. Toasts are visual and hide their text from assistive tech. -->
+  <p id="statusMessage" class="visually-hidden" role="status"></p>
+  <div id="toastContainer" class="toasts" popover="manual"></div>
 </body>
 
 </html>

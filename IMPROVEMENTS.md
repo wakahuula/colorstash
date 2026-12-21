@@ -85,11 +85,32 @@ Das corporate Orange/Geist/Flat-Branding wäre für ein Farbwerkzeug ein Rücksc
 | Prio | Feature | Pitch | Constraint |
 |------|---------|-------|------------|
 | ⬜ 3 | **Projekte** (mehrere Stashes) + optional File-Sync | IndexedDB je Projekt; File System Access API → an `tokens.json` im echten Repo koppeln | Data-Gravity; Chromium-only, degradiert sauber |
-| ⬜ 4 | **Palette-A11y-Report** | N×N-Kontrast-Matrix des ganzen Stash + CVD-Simulation (Farbenblindheit, LMS-Matrizen) | reine Mathematik; baut auf vorhandenem WCAG-Code |
+| ⬜ 4 | **Palette-A11y-Report** (teilweise: aktuelle Farbe gegen den Stash) | N×N-Kontrast-Matrix des ganzen Stash + CVD-Simulation (Farbenblindheit, LMS-Matrizen) | reine Mathematik; baut auf vorhandenem WCAG-Code |
 | ⬜ D | **Palette-Karte als PNG** (Signature) | „Share as image": Stash auf Canvas rendern (Swatches, Namen, Hex, Watermark) → der virale Kanal eines statischen Tools | Canvas + Blob / Web Share |
 | ⬜ D | **Hex o'clock** / **Stash Wrapped** (Signature) | Ambient-Modus (Uhrzeit = Farbe); jährlicher lokaler Rückblick | client-side, screenshot-tauglich |
 | ⬜ 🎲 | **Live Theme Lab** (Bold Bet) | Bookmarklet: Palette einer beliebigen Seite ernten *und* die Seite live mit dem eigenen Stash umfärben | self-contained JS, Rückgabe via URL-Hash |
-| ⬜ | **PWA `share_target`** für Bilder | Foto aus der Handy-Galerie direkt in colorstash teilen → speist „Bild → Palette" | `manifest.json` + Launch-Handling; ergänzt das umgesetzte Feature |
+| ✅ | **PWA `share_target`** für Bilder | Foto aus der Handy-Galerie direkt in colorstash teilen → speist „Bild → Palette" | `manifest.json` + Launch-Handling; ergänzt das umgesetzte Feature |
+
+---
+
+## Qualitäts- und UX-Überarbeitung (Stand 2026-12-21)
+
+Pfade in den älteren Abschnitten beziehen sich auf den Stand davor. Der Code liegt jetzt in `src/app/`.
+
+| Status | Punkt | Ort |
+|--------|-------|-----|
+| ✅ | Neuer Aufbau: Der Hexwert ist Überschrift und Eingabefeld zugleich, darunter Abstufungen, Harmonien, Kontrast und Bild. Neutrale Flächen statt Glas, weil getönte Umgebung die Farbwahrnehmung verfälscht | `index.html`, `app.css` |
+| ✅ | Text auf der Farbfläche ist Schwarz oder Weiß, je nach Kontrast. Vorher blieb die Schrift nach einem Theme-Wechsel weiß auf hellem Grund | `color.js`, `app.css` |
+| ✅ | ES-Module statt globalem `window.ColorStash`. Die App läuft dadurch nicht mehr über `file://` | `src/app/` |
+| ✅ | Service Worker liefert immer eine vollständige Version aus. Vorher traf neues HTML auf alte Skripte aus dem Cache. Neue Versionen melden sich mit „Reload“ | `sw.js`, `main.js` |
+| ✅ | Zwei offene Tabs überschreiben sich den Stash nicht mehr | `stash.js` |
+| ✅ | Rückgängig für Speichern, Löschen und Import | `stash.js` |
+| ✅ | Sortieren per Touch und Tastatur | `stash.js` |
+| ✅ | Harmonien in OKLCH, mit Hinweis bei fast grauen Farben | `color.js` |
+| ✅ | Kontrast gegen alle gespeicherten Farben | `main.js` |
+| ✅ | Einfügen beliebiger CSS-Farben, Verlauf der letzten acht Farben, letzte Farbe bleibt nach dem Neuladen | `main.js` |
+| ✅ | Export für Tailwind v4 | `palette.js` |
+| ✅ | Hexle öffnet sich beim allerersten Besuch und bei geteilten Links nicht mehr von selbst. Falsche Antworten zeigen ihre Farbe | `hexle.js` |
 
 ---
 

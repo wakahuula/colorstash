@@ -1,4 +1,4 @@
-# 🎨 Color Stash
+# Color Stash
 
 A private hex color tool for prototyping. Preview colors, check contrast, build
 shades and harmonies, extract palettes from images, and keep a stash in your browser.
@@ -9,98 +9,104 @@ shades and harmonies, extract palettes from images, and keep a stash in your bro
 
 ## Why
 
-- **Lightweight & static**: plain HTML/CSS/JS, no build step, no framework.
-- **Private**: no tracking, no accounts. Your palette lives in your browser's
-  `localStorage` and never leaves the device.
-- **Installable & offline**: a PWA with a service worker; make zero external
-  network requests and works with no connection at all.
-- **Deploy anywhere**: it's just files. GitHub Pages, Glitch, or any static host.
+- Plain HTML, CSS and JavaScript modules. No build step, no framework, no dependencies.
+- No tracking and no accounts. Your palette lives in your browser's `localStorage`.
+- Installable, and works offline. The app makes no external network requests.
+- Runs on any static host, such as GitHub Pages.
 
 ## Features
 
-- Hex input with live validation, plus a native color picker
-- **Live theme**: tint the whole interface with whatever color you have picked
-- Big live preview with HEX / RGB / HSL readouts (click any value to copy)
-- WCAG contrast ratings (against white and black, AA / AAA)
-- Shades & tints strip generated from the current color
-- Color harmonies (complementary, triadic, analogous), one click to apply
-- Eyedropper to pick any color on screen (where supported)
-- **Extract a palette from an image**: drop, paste, pick, or *share an image
-  straight into the app* from your phone's share sheet; the dominant colors are
-  read entirely on-device (canvas + median-cut) and the image is never uploaded
-- Save, name, reorder (drag), copy, and delete colors from a personal stash
-- Share a palette via a link (colors **and their names**, encoded in the URL hash)
-- Export / import your palette (with names) as a JSON file, or copy it as
-  developer tokens: **CSS variables, OKLCH, SCSS, Tailwind config, or W3C
-  design-token JSON**
-- Random color generator
-- **Hexle**: a daily color guess. Everyone gets the same mystery color (seeded
-  from the date, no server), pick its hex from five options, three wrong guesses
-  lose the day. Streaks and a Wordle-style shareable result
-- Three-way theme toggle: system · dark · light
-- Toast notifications and smooth micro-animations (respects
-  `prefers-reduced-motion`)
-- Fully responsive, keyboard-accessible, installable as a PWA
+**Current color**
+
+- Type a hex value, use the color picker, or pick a color from the screen where the browser supports it
+- Paste any CSS color anywhere on the page: `rgb()`, `hsl()`, `oklch()`, a color name, or a line like `color: #446ccf;`
+- Copy as HEX, RGB, HSL or OKLCH
+- Go back to any of the last eight colors
+- Shortcuts: `S` saves, `C` copies, `R` picks a random color
+
+**Derived from it**
+
+- Tints and shades
+- Complementary, analogous, triadic and split complementary harmonies, rotated in OKLCH
+- WCAG contrast as text on white, on black and on every color in your stash
+
+**Palettes**
+
+- Extract up to six colors from an image. Drop it, paste it, choose it, or share it to the
+  installed app from your phone. The image is read on the device and never uploaded.
+- Save, name, reorder and delete colors. Saving, importing and deleting can be undone.
+- Reorder by dragging, also on touch, or with the arrow keys on the handle
+- Share a palette as a link. Colors and names are encoded in the URL hash.
+- Copy as CSS variables (hex or OKLCH), SCSS, Tailwind v4, Tailwind v3 or W3C design tokens
+- Export and import a JSON file
+
+**Hexle**
+
+- A daily color guess. The puzzle is computed from the date, so everyone gets the same one
+  without a server. Five hex codes, three guesses, a streak and a result to share.
+
+**Interface**
+
+- Light, dark or matching the system, with an optional tint in the current color
+- Works with the keyboard and from 320 px width, and respects `prefers-reduced-motion`
 
 ## Run locally
 
-No dependencies to install. Serve the folder with any static server, e.g.:
+Serve the folder with any static server:
 
 ```sh
 python -m http.server 8000
 # then open http://localhost:8000
 ```
 
-Opening `index.html` directly works too.
+Opening `index.html` directly does not work, because browsers block JavaScript modules on
+`file://`.
+
+The service worker stays off on localhost, where its cache would hide your edits. Open
+`http://localhost:8000/?sw` to test offline use and updates.
 
 ## Project structure
 
 ```
-index.html               # markup, document head, inline SVG icon sprite
-manifest.json            # PWA manifest
-sw.js                    # service worker (cache-first, offline)
-package.json             # only so `npm test` can run the color maths tests
-src/css/styles.css       # all styling (custom-property theming)
-src/js/color.js          # pure color math, no DOM, no state, unit-tested
-src/js/main.js           # core app: DOM, storage, preview, stash plumbing
-src/js/export-pack.js    # feature: developer token export menu
-src/js/image-palette.js  # feature: on-device image → palette extraction
-src/js/hexle.js          # feature: the daily Hexle game
-tests/color.test.js      # node --test, no dependencies
-src/assets/fonts/        # self-hosted JetBrains Mono (woff2)
-src/assets/icons/        # PWA / app icons (PNG)
+index.html                markup, document head, inline SVG icons
+manifest.json             PWA manifest
+sw.js                     service worker
+src/app/app.css           all styling
+src/app/main.js           entry point: current color, theme, shortcuts, updates
+src/app/stash.js          the saved palette: list, storage, sharing, files
+src/app/image-palette.js  image input and result
+src/app/hexle.js          Hexle dialog
+src/app/ui.js             storage access, toasts, clipboard, menus, swatch strips
+src/app/color.js          color maths
+src/app/palette.js        palette formats: links, files, code
+src/app/quantize.js       dominant colors of an image
+src/app/hexle-puzzle.js   Hexle rules
+tests/                    node --test, no dependencies
+src/assets/               font, icons, images
 ```
 
-Each feature lives in its own file. They load as plain `<script defer>` after
-`main.js` (no build step, no modules, so opening `index.html` over `file://`
-still works) and take their dependencies from the `window.ColorStash` contract
-that `main.js` publishes, rather than from bare globals.
+`color.js`, `palette.js`, `quantize.js` and `hexle-puzzle.js` never touch the page, so Node
+can test them directly.
 
-`color.js` is separated out because it is the only part with no DOM or state in
-it, which is what makes it testable. `main.js` touches the document at module
-scope and cannot be required.
+## Deploy
 
-> **Deploy note:** the service worker precaches assets under `CACHE_NAME` in
-> `sw.js`. Bump that version string whenever you change any cached file, so
-> returning visitors pick up the new build instead of a stale cache.
+Change `VERSION` in `sw.js` whenever you change a file it caches. Returning visitors then get
+a "new version" message with a reload button. Without the change they keep the old version.
+
+New files in `src/app/` must be added to `PRECACHE_URLS` in `sw.js`. The tests check this.
 
 ## Tests
 
 ```sh
-npm test        # node --test tests/color.test.js, no dependencies
+npm test
 ```
 
-Covers hex parsing and normalisation, HSL round-trips, WCAG contrast and grading,
-the OKLab/OKLCH transform, the shade ramp mix, slug generation and the stash merge.
-`hexle.js` and `image-palette.js` touch the DOM at module scope and are therefore
-not covered yet.
+The tests cover the color maths, palette formats, image quantizer, Hexle rules and the
+service worker's file list. The interface has no automated tests.
 
 ## Roadmap
 
 Planned improvements are tracked in [`IMPROVEMENTS.md`](./IMPROVEMENTS.md).
-
-A working code review, prioritised backlog and round-by-round log live in
-`.docs/` (untracked, local only).
 
 ## License
 
