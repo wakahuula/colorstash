@@ -1,70 +1,63 @@
-// Color Stash service worker: cache-first, fully offline-capable.
+// Color Stash service worker: one complete version, served from cache.
 //
-// Deploy checklist: bump CACHE_NAME whenever any precached file changes, or
-// returning visitors keep running the previous build from cache.
-const CACHE_NAME = "colorstash-v13";
+// Bump VERSION whenever a precached file changes. tests/precache.test.js checks
+// that the list below matches what is on disk.
+const VERSION = "v14";
+const CACHE_NAME = `colorstash-${VERSION}`;
 
 const PRECACHE_URLS = [
-  "./",
   "./index.html",
   "./manifest.json",
-  "./src/css/styles.css",
-  "./src/js/color.js",
-  "./src/js/main.js",
-  "./src/js/export-pack.js",
-  "./src/js/image-palette.js",
-  "./src/js/hexle.js",
+  "./src/app/app.css",
+  "./src/app/color.js",
+  "./src/app/hexle-puzzle.js",
+  "./src/app/hexle.js",
+  "./src/app/image-palette.js",
+  "./src/app/main.js",
+  "./src/app/palette.js",
+  "./src/app/quantize.js",
+  "./src/app/stash.js",
+  "./src/app/ui.js",
   "./src/assets/fonts/jetbrains-mono-latin.woff2",
   "./src/assets/icons/apple-touch-icon.png",
   "./src/assets/icons/icon-192.png",
   "./src/assets/icons/icon-512.png",
 ];
 
-// cache.addAll is all-or-nothing: one 404 anywhere and the install fails, which
-// costs the app offline support entirely. Cache each entry on its own instead
-// and log the ones that missed, so a renamed asset degrades one entry rather
-// than the whole feature.
-self.addEventListener("install", (event) => {
-  event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) =>
-      Promise.all(
-        PRECACHE_URLS.map((url) =>
-          cache.add(url).catch((error) => {
-            console.warn("[sw] precache miss:", url, error);
-          })
-        )
-      )
-    )
-  );
-  // No skipWaiting(). With cache-first assets and network-first navigation,
-  // taking over mid-session mixes old HTML with new scripts, a blank screen
-  // the moment the markup and the JS disagree. The new worker waits until every
-  // tab is closed, which is the only point where a swap is safe.
-});
-
-// Share target: the browser POSTs the shared image to a URL that does not exist.
-// The service worker intercepts that POST, parks the file in a cache and bounces
-// the user back to the app, which picks it up on load. There is no server involved.
+// The share target: phones POST a shared image to a URL that does not exist. The
+// worker parks the file in this cache and image-palette.js picks it up.
 const SHARE_CACHE = "colorstash-share";
 const SHARE_IMAGE_KEY = "/__shared-image";
 
+// All or nothing. If one file is missing the install fails and the previous version
+// keeps running, which beats serving half of two versions. "reload" skips the HTTP
+// cache, which may still hold files from the last deploy.
+self.addEventListener("install", (event) => {
+  event.waitUntil(
+    caches.open(CACHE_NAME).then((cache) =>
+      cache.addAll(PRECACHE_URLS.map((url) => new Request(url, { cache: "reload" }))))
+  );
+});
+
 self.addEventListener("activate", (event) => {
   event.waitUntil(
-    caches.keys()
-      // SHARE_CACHE is app data, not a build artifact: dropping it here would
-      // lose an image shared while a new worker was activating.
-      .then((keys) => Promise.all(
-        keys
-          .filter((key) => key !== CACHE_NAME && key !== SHARE_CACHE)
-          .map((key) => caches.delete(key))
-      ))
+    caches.keys().then((keys) => Promise.all(
+      keys
+        // Other apps on the same origin keep their caches, and so does a shared image in flight.
+        .filter((key) => key.startsWith("colorstash-") && key !== CACHE_NAME && key !== SHARE_CACHE)
+        .map((key) => caches.delete(key))
+    ))
   );
+});
+
+// Sent by the page once the user accepts the update. The page reloads right after.
+self.addEventListener("message", (event) => {
+  if (event.data === "skip-waiting") self.skipWaiting();
 });
 
 async function handleShareTarget(request) {
   try {
-    const formData = await request.formData();
-    const file = formData.get("media");
+    const file = (await request.formData()).get("media");
     if (file && typeof file.arrayBuffer === "function") {
       const cache = await caches.open(SHARE_CACHE);
       await cache.put(SHARE_IMAGE_KEY, new Response(file, {
@@ -72,55 +65,29 @@ async function handleShareTarget(request) {
       }));
     }
   } catch {
-    // Nothing usable shared; fall through to the app anyway.
+    // Nothing usable was shared. Open the app anyway.
   }
   return Response.redirect("./", 303);
 }
 
+// Pages and assets come from the same cache, so they always belong together.
+async function fromCache(request, isAppShell) {
+  const cache = await caches.open(CACHE_NAME);
+  return (await cache.match(isAppShell ? "./index.html" : request)) || fetch(request);
+}
+
 self.addEventListener("fetch", (event) => {
   const { request } = event;
+  const url = new URL(request.url);
+  if (url.origin !== self.location.origin) return;
 
-  // Must run before the GET guard: this is the one request we handle that is not a GET.
-  if (request.method === "POST" && new URL(request.url).pathname.endsWith("__share-target")) {
+  if (request.method === "POST" && url.pathname.endsWith("__share-target")) {
     event.respondWith(handleShareTarget(request));
     return;
   }
+  if (request.method !== "GET") return;
 
-  // Only handle same-origin GET requests; let everything else hit the network.
-  if (request.method !== "GET" || new URL(request.url).origin !== self.location.origin) {
-    return;
-  }
-
-  // Navigations: network-first so a deploy is picked up, cached shell offline.
-  if (request.mode === "navigate") {
-    event.respondWith(
-      fetch(request)
-        .then((response) => {
-          // Cache the shell only on success. A 404 or an error page must not
-          // replace the offline fallback.
-          if (response.ok) {
-            const copy = response.clone();
-            event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.put("./index.html", copy)));
-          }
-          return response;
-        })
-        .catch(() => caches.match("./index.html").then((cached) => cached || caches.match("./")))
-    );
-    return;
-  }
-
-  // Static assets: cache-first, fall back to network and cache the result.
-  event.respondWith(
-    caches.match(request).then((cached) => {
-      if (cached) return cached;
-      return fetch(request).then((response) => {
-        if (response.ok && response.type === "basic") {
-          const copy = response.clone();
-          // waitUntil, or the worker can be torn down before the write lands.
-          event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.put(request, copy)));
-        }
-        return response;
-      });
-    })
-  );
+  const scope = new URL(self.registration.scope).pathname;
+  const isAppShell = url.pathname === scope || url.pathname === `${scope}index.html`;
+  event.respondWith(fromCache(request, isAppShell));
 });

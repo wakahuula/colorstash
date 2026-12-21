@@ -1,26 +1,11 @@
-// Color Stash: color maths.
-//
-//   node --test tests/
-//
-// No dependencies, no build step, no framework. Everything under test is a total
-// function with no DOM access, which is why src/js/color.js exists as a separate
-// file: main.js touches the document at module scope and cannot be required.
-//
-// Every expected value in here was produced by running the real implementation
-// in a browser and reading the result, not by hand-computing it.
+import test from "node:test";
+import assert from "node:assert/strict";
 
-const test = require("node:test");
-const assert = require("node:assert/strict");
-
-const {
-  sanitizeHex, isValidHex, normalizeHex, formatHex,
-  hexToRgbString, hexToRgbaString, mixHex,
-  hexToHsl, hexToHslString, hslToHex,
-  relativeLuminance, contrastRatio, gradeForRatio,
-  hexToOklab, hexToOklch, oklchToHexClamped, luminanceToHex,
-  compositeOver, ensureContrast,
-  toStashEntry, mergeStashEntries, slugify, paletteSlugs,
-} = require("../src/js/color.js");
+import {
+  contrastRatio, formatHex, gradeForRatio, harmonies, hexToHsl, hexToHslString, hexToOklab,
+  hexToOklch, hexToOklchString, hexToRgbString, hslToHex, inkFor, isValidHex, mixHex,
+  normalizeHex, oklchToHexClamped, relativeLuminance, sanitizeHex, shadeRamp,
+} from "../src/app/color.js";
 
 const near = (actual, expected, tolerance, message) =>
   assert.ok(Math.abs(actual - expected) <= tolerance, `${message}: got ${actual}, want ${expected} ±${tolerance}`);
@@ -68,11 +53,10 @@ test("formatHex always yields a leading hash and six digits", () => {
   assert.equal(formatHex("#abc"), "#AABBCC");
 });
 
-test("hexToRgbString and hexToRgbaString", () => {
+test("hexToRgbString", () => {
   assert.equal(hexToRgbString("446CCF"), "rgb(68, 108, 207)");
   assert.equal(hexToRgbString("FFFFFF"), "rgb(255, 255, 255)");
   assert.equal(hexToRgbString("000000"), "rgb(0, 0, 0)");
-  assert.equal(hexToRgbaString("446CCF", 0.25), "rgba(68, 108, 207, 0.25)");
 });
 
 test("mixHex interpolates in byte space toward the target", () => {
@@ -167,39 +151,6 @@ test("hexToOklch gives achromatic colors zero chroma", () => {
   near(hexToOklch("FF0000").C, 0.2576833, 1e-6, "red chroma");
 });
 
-test("toStashEntry accepts both the legacy string and the object form", () => {
-  assert.deepEqual(toStashEntry("446CCF"), { hex: "446CCF", name: "" });
-  assert.deepEqual(toStashEntry("#fff"), { hex: "FFFFFF", name: "" });
-  assert.deepEqual(toStashEntry({ hex: "446CCF", name: "  Brand  " }), { hex: "446CCF", name: "Brand" });
-  assert.deepEqual(toStashEntry({ hex: "446CCF" }), { hex: "446CCF", name: "" });
-  assert.equal(toStashEntry("nope"), null);
-  assert.equal(toStashEntry({}), null);
-  assert.equal(toStashEntry(null), null);
-});
-
-test("mergeStashEntries prepends, dedupes and backfills names", () => {
-  const existing = [{ hex: "AAAAAA", name: "Old" }];
-
-  const added = mergeStashEntries(existing, [{ hex: "BBBBBB", name: "New" }]);
-  assert.equal(added.added, 1);
-  assert.deepEqual(added.entries.map((e) => e.hex), ["BBBBBB", "AAAAAA"]);
-
-  const dupe = mergeStashEntries(existing, [{ hex: "AAAAAA", name: "ignored" }]);
-  assert.equal(dupe.added, 0);
-  assert.deepEqual(dupe.entries.map((e) => e.hex), ["AAAAAA"]);
-  assert.equal(dupe.entries[0].name, "Old", "an existing name must win");
-
-  const backfill = mergeStashEntries([{ hex: "CCCCCC", name: "" }], [{ hex: "CCCCCC", name: "Filled" }]);
-  assert.equal(backfill.added, 0);
-  assert.equal(backfill.entries[0].name, "Filled", "an empty name gets filled from the import");
-
-  const empty = mergeStashEntries([], []);
-  assert.deepEqual(empty.entries, []);
-  assert.equal(empty.added, 0);
-});
-
-// ── Adaptive contrast helpers (added with the translucent preview card) ──
-
 test("oklchToHexClamped inverts hexToOklch", () => {
   // Round-trip is the strongest check available: if the inverse matrices or the
   // gamut search were wrong, these would not land back on the input.
@@ -213,89 +164,44 @@ test("oklchToHexClamped pulls chroma down instead of clipping channels", () => {
   // Far outside sRGB at this lightness: the channels would be negative or over
   // 1, so chroma has to give rather than the result clipping to a flat color.
   const wild = oklchToHexClamped({ L: 0.5, C: 0.9, H: 30 });
-  // Raw six-digit channels, no hash: the inverse-transform functions all return
-  // hashless hex, and callers that need a CSS value add it (ensureContrast does).
   assert.match(wild, /^[0-9A-F]{6}$/);
   const { C } = hexToOklch(wild);
   assert.ok(C < 0.9, `chroma must be reduced, got ${C}`);
   assert.ok(C > 0, "some chroma should survive");
 });
 
-test("luminanceToHex is the inverse of relativeLuminance and hash-prefixed", () => {
-  // The hash matters: without it the value is not a valid CSS color and any
-  // `color: var(...)` using it is silently dropped. That bug shipped once.
-  assert.equal(luminanceToHex(0), "#000000");
-  assert.equal(luminanceToHex(1), "#FFFFFF");
-  assert.equal(luminanceToHex(0.5), "#BCBCBC");
-  assert.equal(luminanceToHex(0.2158605), "#808080");
-  for (const L of [0, 0.05, 0.2, 0.5, 0.8, 1]) {
-    // A hex value is 8 bits per channel, so the round trip can only be as exact
-    // as the nearest quantized grey. Near white one channel step moves luminance
-    // by ~0.009, hence a 5e-3 tolerance rather than an exact match.
-    near(relativeLuminance(luminanceToHex(L)), L, 5e-3, `round trip L=${L}`);
+test("hexToOklchString prints a stable hue for grays", () => {
+  assert.equal(hexToOklchString("446CCF"), "oklch(55.4% 0.159 265.1)");
+  assert.equal(hexToOklchString("808080"), "oklch(60.0% 0.000 0.0)");
+});
+
+test("inkFor clears AA on every gray and on saturated colors", () => {
+  const samples = Array.from({ length: 256 }, (_, v) => v.toString(16).padStart(2, "0").repeat(3));
+  samples.push("FF0000", "00FF00", "0000FF", "FF00FF", "446CCF", "E4572E");
+  for (const hex of samples) {
+    const ratio = contrastRatio(relativeLuminance(hex), relativeLuminance(inkFor(hex)));
+    assert.ok(ratio >= 4.5, `${hex} only reaches ${ratio.toFixed(2)}:1`);
   }
 });
 
-test("compositeOver reproduces what the preview card actually looks like", () => {
-  // These four are the real backdrops the card sees for the extremes.
-  assert.equal(compositeOver("0C0C0D", 0.6, "FFFFFF"), "6D6D6E");
-  assert.equal(compositeOver("0C0C0D", 0.6, "000000"), "070708");
-  assert.equal(compositeOver("FFFFFF", 0.56, "446CCF"), "ADBEEA");
-  assert.equal(compositeOver("0C0C0D", 0, "446CCF"), "446CCF", "zero alpha is a no-op");
-});
-
-test("ensureContrast always clears the bar it was given", () => {
-  const cases = [
-    ["#4ade80", "6D6D6E"], ["#f87171", "6D6D6E"],
-    ["#16a34a", "FFFFFF"], ["#4ade80", "808080"],
-    ["#dc2626", "FDFDFE"], ["#4ade80", "070708"],
-    ["#e63946", "ADBEEA"], ["#A8DADC", "6D6D6E"],
-  ];
-  for (const [color, backdrop] of cases) {
-    const out = ensureContrast(color, backdrop, 4.55);
-    const ratio = contrastRatio(relativeLuminance(out), relativeLuminance(backdrop));
-    assert.ok(ratio >= 4.5, `${out} on ${backdrop} is only ${ratio.toFixed(3)}:1`);
+test("shadeRamp keeps the color as Base and collapses duplicates", () => {
+  const ramp = shadeRamp("446CCF");
+  assert.equal(ramp.length, 9);
+  assert.deepEqual(ramp[4], { hex: "446CCF", label: "Base" });
+  for (const extreme of ["FFFFFF", "000000"]) {
+    const hexes = shadeRamp(extreme).map((step) => step.hex);
+    assert.equal(hexes.length, new Set(hexes).size, `${extreme} repeats a step`);
+    assert.ok(shadeRamp(extreme).some((step) => step.hex === extreme && step.label === "Base"), `${extreme} has no Base`);
   }
 });
 
-test("ensureContrast leaves a color that already passes alone", () => {
-  assert.equal(ensureContrast("#4ade80", "000000", 4.55), "#4ADE80");
-  assert.equal(ensureContrast("#F87171", "000000", 4.55), "#F87171");
-});
-
-test("ensureContrast keeps the hue, only the lightness moves", () => {
-  const before = hexToOklch("#4ade80");
-  const after = hexToOklch(ensureContrast("#4ade80", "6D6D6E", 4.55));
-  // Hue survives to within a degree; chroma may shrink at the gamut edge.
-  near(after.H, before.H, 1, "hue preserved");
-  assert.ok(after.C <= before.C, "chroma should never increase");
-});
-
-test("ensureContrast returns a hash-prefixed hex either way", () => {
-  assert.match(ensureContrast("#4ade80", "6D6D6E", 4.55), /^#[0-9A-F]{6}$/);
-  assert.match(ensureContrast("#4ade80", "000000", 4.55), /^#[0-9A-F]{6}$/);
-});
-
-test("slugify transliterates diacritics instead of splitting on them", () => {
-  // The regression this guards: "Grün" used to become "gr-n".
-  assert.equal(slugify("Grün", "color", 0), "grun");
-  assert.equal(slugify("Café Crème", "color", 0), "cafe-creme");
-  assert.equal(slugify("Måns", "color", 0), "mans");
-  assert.equal(slugify("Ångström", "color", 0), "angstrom");
-  assert.equal(slugify("Brand Blue", "color", 0), "brand-blue");
-  assert.equal(slugify("  --Trimmed--  ", "color", 0), "trimmed");
-  // No Latin form available: fall back rather than emit an empty slug.
-  assert.equal(slugify("青", "color", 2), "color-3");
-  assert.equal(slugify("", "color", 0), "color-1");
-  assert.equal(slugify(null, "color", 4), "color-5");
-});
-
-test("paletteSlugs dedupes collisions by index", () => {
-  const entries = [
-    { hex: "AAAAAA", name: "Blue" },
-    { hex: "BBBBBB", name: "Blue" },
-    { hex: "CCCCCC", name: "" },
-    { hex: "DDDDDD", name: "Grün" },
-  ];
-  assert.deepEqual(paletteSlugs(entries, "color"), ["blue", "blue-2", "color-3", "grun"]);
+test("harmonies contain the color itself, and neutrals have none", () => {
+  const groups = harmonies("446CCF");
+  assert.deepEqual(groups.map((g) => g.colors.length), [2, 3, 3, 3]);
+  for (const { name, colors } of groups) {
+    assert.ok(colors.includes("446CCF"), name);
+    assert.equal(new Set(colors).size, colors.length, name);
+  }
+  assert.deepEqual(harmonies("808080"), []);
+  assert.deepEqual(harmonies("F2EDE4"), []);
 });
